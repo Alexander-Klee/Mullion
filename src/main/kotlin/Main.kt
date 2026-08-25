@@ -1,21 +1,16 @@
 package de.amklee
 
 import de.amklee.components.HtmlTemplate
+import de.amklee.pages.GamePage
 import de.amklee.sites.HomePage
 import de.amklee.util.respondHtml
-import io.ktor.serialization.kotlinx.KotlinxWebsocketSerializationConverter
-import io.ktor.server.application.install
+import io.ktor.serialization.kotlinx.*
+import io.ktor.server.application.*
 import io.ktor.server.cio.*
 import io.ktor.server.engine.*
 import io.ktor.server.routing.*
-import io.ktor.server.websocket.WebSockets
-import io.ktor.server.websocket.receiveDeserialized
-import io.ktor.server.websocket.sendSerialized
-import io.ktor.server.websocket.webSocket
-import io.ktor.websocket.CloseReason
-import io.ktor.websocket.close
-import kotlinx.html.a
-import kotlinx.html.p
+import io.ktor.server.websocket.*
+import io.ktor.websocket.*
 import kotlinx.serialization.json.Json
 
 fun Route.gameRoutes() {
@@ -49,9 +44,7 @@ fun Route.gameRoutes() {
     get("/game") {
         call.respondHtml {
             HtmlTemplate("Mullion") {
-                p {
-                    +"Welcome to Mullion Game!"
-                }
+                GamePage()
             }
         }
     }
