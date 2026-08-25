@@ -1,0 +1,290 @@
+package de.amklee
+
+import io.ktor.server.websocket.WebSocketServerSession
+import io.ktor.server.websocket.sendSerialized
+import kotlinx.serialization.Serializable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.random.Random
+
+@Serializable
+sealed interface ClientEvent {
+    @Serializable
+    data class RequestJoin(val gameId: String, val name: String) : ClientEvent
+
+    @Serializable
+    object ClientReady : ClientEvent
+
+    @Serializable
+    data class SubmitHint(val scaleId: Int, val hint: String) : ClientEvent
+
+    @Serializable
+    data class SubmitGuess(val scaleId: Int, val guess: Int) : ClientEvent
+}
+
+@Serializable
+sealed interface ServerEvent {
+    @Serializable
+    data class AllowJoin(val players: List<String>) : ServerEvent
+
+    @Serializable
+    object ServerReady : ServerEvent
+
+    @Serializable
+    data class RequestHint(val scaleId: Int, val category: Category, val target: Int) : ServerEvent
+
+    @Serializable
+    data object StartGame : ServerEvent
+    @Serializable
+    data object EndGame : ServerEvent
+
+    @Serializable
+    data class Score(val score: Int) : ServerEvent
+
+    @Serializable
+    data class RequestGuess(val scaleId: Int, val category: Category, val hint: String) : ServerEvent
+
+    @Serializable
+    data class Error(val message: String) : ServerEvent
+}
+
+class Category(val lowDescription: String, val highDescription: String) {
+    companion object {
+        val categories = listOf(
+            Category("Soft", "Hard"),
+            Category("Low Risk", "High Risk"),
+            Category("Low Cost", "High Cost")
+        )
+    }
+}
+
+class Scale(val id: Int, val category: Category, val target: Int, var hint: String?){
+    companion object {
+        private val idSequence = AtomicInteger(1)
+
+        /**
+         * Generates a random Scale with a random category and target score.
+         * Default range is set to 1..100 (inclusive).
+         */
+        fun generate(
+            minTarget: Int = 1,
+            maxTarget: Int = 100
+        ): Scale {
+            val randomCategory = Category.categories.random()
+            val randomTarget = Random.nextInt(minTarget, maxTarget + 1)
+
+            return Scale(
+                id = idSequence.getAndIncrement(),
+                category = randomCategory,
+                target = randomTarget,
+                hint = null
+            )
+        }
+    }
+}
+
+enum class PlayerState {
+    NOT_READY,
+    READY,
+    SUBMITTED_ALL_HINTS,
+}
+
+class Player(val id: String, val name: String, var state: PlayerState = PlayerState.NOT_READY, val session: WebSocketServerSession) {
+    val scales = mutableListOf<Scale>()
+    var currentGuess: Int? = null
+
+    fun addScale(): Scale {
+        scales.add(Scale.generate())
+        return scales.last()
+    }
+}
+
+enum class GameState {
+    WAITING_FOR_PLAYERS,
+    HINTS,
+    GUESSES,
+    COMPLETED
+}
+
+class Game(val id: String, val numScales: Int = 3) {
+    val players = mutableListOf<Player>()
+    var state = GameState.WAITING_FOR_PLAYERS
+    var currentPlayerIdx: Int = 0
+    var guessRound: Int = 0
+    var score = 0
+
+    fun evaluateScore(guess: Int, target: Int): Int {
+        val difference = kotlin.math.abs(guess - target)
+        return when {
+            difference == 0 -> 10
+            difference <= 5 -> 7
+            difference <= 10 -> 5
+            difference <= 20 -> 3
+            else -> 0
+        }
+    }
+
+    fun getNextScale(): Pair<Player, Scale>? {
+        val player = players[currentPlayerIdx]
+        val scale = player.scales[guessRound]
+        if (guessRound >= numScales) {
+            if (currentPlayerIdx >= players.size) { // FIXME
+                state = GameState.COMPLETED
+                return null
+            }
+            currentPlayerIdx += 1
+        } else {
+            guessRound += 1;
+        }
+
+        return Pair(player, scale);
+    }
+
+    suspend fun broadcast(event: ServerEvent, except: Player? = null) {
+        players.forEach { player ->
+            if (player != except) {
+                player.session.sendSerialized(event)
+            }
+        }
+    }
+
+    suspend fun addPlayer(playerId: String, name: String, session: WebSocketServerSession) {
+        players.add(Player(playerId, name, session = session))
+        broadcast(ServerEvent.AllowJoin(players.map { it.name }))
+    }
+
+    suspend fun handleEvent(playerId: String, event: ClientEvent, session: WebSocketServerSession): List<ServerEvent> {
+        val player = players.find { it.id == playerId }
+            ?: return listOf(ServerEvent.Error("Player not found in the game."))
+
+        return when (event) {
+            is ClientEvent.RequestJoin -> {
+                // handled in the WebSocket route, so we can ignore it here
+                emptyList()
+            }
+
+            ClientEvent.ClientReady -> {
+                if (state != GameState.WAITING_FOR_PLAYERS)
+                    return listOf(ServerEvent.Error("Game is not in a state to accept new players."))
+
+                // Mark player as ready
+                player.state = PlayerState.READY
+
+                // Check if all players are ready
+                if (players.all { it.state == PlayerState.READY }) {
+                    state = GameState.HINTS
+                    broadcast(ServerEvent.ServerReady)
+                }
+
+                // TODO: delay sending of RequestHints until after all are Ready, but for now this is fine.
+                val s = player.addScale()
+                listOf(ServerEvent.RequestHint(s.id, s.category, s.target))
+            }
+
+            is ClientEvent.SubmitHint -> {
+                if (state != GameState.HINTS)
+                    return listOf(ServerEvent.Error("Game is not in a state to accept hints."))
+
+                player.scales.find{ it.id == event.scaleId }?.let { scale ->
+                    scale.hint = event.hint
+                } ?: return listOf(ServerEvent.Error("Scale not found for the player."))
+
+                // New Scale until limit reached
+                if (player.scales.size < numScales) {
+                    val newScale = player.addScale()
+                    return listOf(ServerEvent.RequestHint(newScale.id, newScale.category, newScale.target))
+                } else {
+                    // All scales for this player have hints submitted
+                    player.state = PlayerState.SUBMITTED_ALL_HINTS
+
+                    if (players.all { it.state == PlayerState.SUBMITTED_ALL_HINTS }) {
+                        state = GameState.GUESSES
+                        broadcast(ServerEvent.StartGame)
+
+                        // TODO: delay sending of RequestHints until after all are Ready, but for now this is fine.
+                        val (scalePlayer, scale) = getNextScale()
+                            ?: return listOf(ServerEvent.Error("No more scales available for guessing.")) // TODO
+
+                        // The scale player needs to ignore it
+                        broadcast(ServerEvent.RequestGuess(scale.id, scale.category, scale.hint ?: "Error: No hint provided"))
+                    }
+                }
+
+                emptyList()
+            }
+
+            is ClientEvent.SubmitGuess -> {
+                if (state != GameState.GUESSES)
+                    return listOf(ServerEvent.Error("Game is not in a state to accept guesses."))
+
+                // Handle guess submission
+                player.currentGuess = event.guess
+                if (players.all { it.currentGuess != null }) {
+                    // All players have submitted guesses
+                    for (p in players) {
+                        val scale = p.scales[guessRound] // FXIME is this the correct idx?
+                        score += evaluateScore(p.currentGuess!!, scale.target)
+                    }
+                    broadcast(ServerEvent.Score(score))
+
+                    val nxt = getNextScale()
+                    if (nxt == null) {
+                        state = GameState.COMPLETED
+                        broadcast(ServerEvent.EndGame)
+                        GameRegistry.endGame(id)
+                        return emptyList()
+                    }
+                    val (scalePlayer, scale) = nxt
+                    broadcast(ServerEvent.RequestGuess(scale.id, scale.category, scale.hint ?: "Error: No hint provided"))
+                }
+                emptyList()
+            }
+
+        }
+    }
+}
+
+object GameRegistry {
+    // Maps Player ID -> Game instance
+    private val playerToGame = ConcurrentHashMap<String, Game>()
+
+    // Maps Game ID -> Game instance (for quick game lookup)
+    private val activeGames = ConcurrentHashMap<String, Game>()
+
+
+    fun getGameById(gameId: String): Game? {
+        return activeGames[gameId]
+    }
+
+    /**
+     * Registers a player to a specific game.
+     */
+    fun assignPlayer(playerId: String, game: Game) {
+        playerToGame[playerId] = game
+        activeGames.putIfAbsent(game.id, game)
+    }
+
+    /**
+     * Retrieves the game a player currently belongs to.
+     */
+    fun getGameForPlayer(playerId: String): Game? {
+        return playerToGame[playerId]
+    }
+
+    /**
+     * Removes a player when they disconnect or leave.
+     */
+    fun removePlayer(playerId: String) {
+        playerToGame.remove(playerId)
+    }
+
+    /**
+     * Cleans up an entire game and removes all associated player mappings.
+     */
+    fun endGame(gameId: String) {
+        activeGames.remove(gameId)
+        playerToGame.entries.removeIf { it.value.id == gameId }
+    }
+
+    fun getActiveGamesCount(): Int = activeGames.size
+}

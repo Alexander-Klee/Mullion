@@ -15,8 +15,11 @@ dependencies {
 
     implementation("io.ktor:ktor-server-core")
     implementation("io.ktor:ktor-server-cio")
+    implementation("io.ktor:ktor-server-websockets")
+    implementation("io.ktor:ktor-serialization-kotlinx-json")
 
     implementation("org.jetbrains.kotlinx:kotlinx-html-jvm:0.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 }
 
 kotlin {
