@@ -2,6 +2,7 @@ package de.amklee
 
 import io.ktor.server.websocket.WebSocketServerSession
 import io.ktor.server.websocket.sendSerialized
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -10,44 +11,58 @@ import kotlin.random.Random
 @Serializable
 sealed interface ClientEvent {
     @Serializable
+    @SerialName("RequestJoin")
     data class RequestJoin(val gameId: String, val name: String) : ClientEvent
 
     @Serializable
+    @SerialName("ClientReady")
     object ClientReady : ClientEvent
 
     @Serializable
+    @SerialName("SubmitHint")
     data class SubmitHint(val scaleId: Int, val hint: String) : ClientEvent
 
     @Serializable
+    @SerialName("SubmitGuess")
     data class SubmitGuess(val scaleId: Int, val guess: Int) : ClientEvent
 }
 
 @Serializable
 sealed interface ServerEvent {
     @Serializable
+    @SerialName("AllowJoin")
     data class AllowJoin(val players: List<String>) : ServerEvent
 
     @Serializable
+    @SerialName("ServerReady")
     object ServerReady : ServerEvent
 
     @Serializable
+    @SerialName("RequestHint")
     data class RequestHint(val scaleId: Int, val category: Category, val target: Int) : ServerEvent
 
     @Serializable
+    @SerialName("StartGame")
     data object StartGame : ServerEvent
+
     @Serializable
+    @SerialName("EndGame")
     data object EndGame : ServerEvent
 
     @Serializable
+    @SerialName("Score")
     data class Score(val score: Int) : ServerEvent
 
     @Serializable
+    @SerialName("RequestGuess")
     data class RequestGuess(val scaleId: Int, val category: Category, val hint: String) : ServerEvent
 
     @Serializable
+    @SerialName("Error")
     data class Error(val message: String) : ServerEvent
 }
 
+@Serializable
 class Category(val lowDescription: String, val highDescription: String) {
     companion object {
         val categories = listOf(
@@ -185,7 +200,7 @@ class Game(val id: String, val numScales: Int = 3) {
                 if (state != GameState.HINTS)
                     return listOf(ServerEvent.Error("Game is not in a state to accept hints."))
 
-                player.scales.find{ it.id == event.scaleId }?.let { scale ->
+                player.scales.find { it.id == event.scaleId }?.let { scale ->
                     scale.hint = event.hint
                 } ?: return listOf(ServerEvent.Error("Scale not found for the player."))
 
@@ -206,7 +221,13 @@ class Game(val id: String, val numScales: Int = 3) {
                             ?: return listOf(ServerEvent.Error("No more scales available for guessing.")) // TODO
 
                         // The scale player needs to ignore it
-                        broadcast(ServerEvent.RequestGuess(scale.id, scale.category, scale.hint ?: "Error: No hint provided"))
+                        broadcast(
+                            ServerEvent.RequestGuess(
+                                scale.id,
+                                scale.category,
+                                scale.hint ?: "Error: No hint provided"
+                            )
+                        )
                     }
                 }
 
@@ -235,7 +256,13 @@ class Game(val id: String, val numScales: Int = 3) {
                         return emptyList()
                     }
                     val (scalePlayer, scale) = nxt
-                    broadcast(ServerEvent.RequestGuess(scale.id, scale.category, scale.hint ?: "Error: No hint provided"))
+                    broadcast(
+                        ServerEvent.RequestGuess(
+                            scale.id,
+                            scale.category,
+                            scale.hint ?: "Error: No hint provided"
+                        )
+                    )
                 }
                 emptyList()
             }
