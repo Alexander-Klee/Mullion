@@ -1,6 +1,7 @@
 package de.amklee
 
 import de.amklee.components.HtmlTemplate
+import de.amklee.sites.HomePage
 import de.amklee.util.respondHtml
 import io.ktor.serialization.kotlinx.KotlinxWebsocketSerializationConverter
 import io.ktor.server.application.install
@@ -60,12 +61,7 @@ fun Route.miscRoutes() {
     get("/") {
         call.respondHtml {
             HtmlTemplate("Mullion") {
-                p {
-                    +"Welcome to Mullion!"
-                }
-                a(href = "/game") {
-                    +"Go to Game"
-                }
+                HomePage()
             }
         }
     }
