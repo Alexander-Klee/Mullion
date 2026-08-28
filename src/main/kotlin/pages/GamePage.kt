@@ -66,7 +66,7 @@ fun FlowContent.GamePage() {
 
         div(classes = "state-view") { // submit hints
             attributes["data-for-state"] = "hint"
-            // TODO change requests to submit
+            // TODO rename requests to submit
 
             +"Submit hints..."
             br
