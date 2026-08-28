@@ -55,6 +55,11 @@ fun FlowContent.GamePage() {
                 id = "readyGameBtn"
                 +"Ready"
             }
+
+            +"Other players in the game:"
+            ul {
+                id = "playerList"
+            }
         }
 
         div(classes = "state-view") { // submit hints

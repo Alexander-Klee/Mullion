@@ -19,7 +19,8 @@ class GameUIElements {
 
         // ready screen
         this.gameIdDisplay = document.getElementById("gameIdDisplay")
-        if (!this.gameIdDisplay) {
+        this.playerList = document.getElementById("playerList")
+        if (!this.gameIdDisplay || !this.playerList) {
             console.error("One or more required UI elements required for the ready screen are missing")
         }
 
@@ -52,6 +53,20 @@ class GameUIElements {
         if (!this.gameoverScoreDisplay) {
             console.error("The gameover score display element is missing.");
         }
+    }
+
+    updatePlayerList(players) {
+        this.players = players;
+
+        // Clear
+        this.playerList.innerHTML = "";
+
+        // Add each player to the list
+        players.forEach((player) => {
+            const li = document.createElement("li");
+            li.textContent = player.name;
+            this.playerList.appendChild(li);
+        });
     }
 
     setUIstate(state) {
@@ -113,7 +128,7 @@ class GameSocket {
             this.ui.gameIdDisplay.textContent = this.gameId;
         });
         this.on("PlayerJoined", (data) => {
-            this.updatePlayerList(data.players);
+            this.ui.updatePlayerList(data.players.map(player => ({ name: player.second, id: player.first })));
         });
         this.on("ServerReady", (data) => {
             this.ui.setUIstate("waiting")
@@ -155,6 +170,7 @@ class GameSocket {
             console.error("Server error:", data.message);
         });
 
+        // TODO this causes an error, but still works (fully qualified name is needed)
         this.ws = new WebSocket("game")
         this.ws.onmessage = (event) => {
             try {
@@ -201,12 +217,6 @@ class GameSocket {
         if (this.ws.readyState === WebSocket.OPEN) {
             this.ws.send(JSON.stringify({ type, ...payload }));
         }
-    }
-
-    updatePlayerList(players) {
-        this.players = players;
-
-        // TODO UI
     }
 }
 
