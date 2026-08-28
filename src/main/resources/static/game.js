@@ -11,10 +11,16 @@ class GameUIElements {
             console.error("The game container is missing.");
         }
 
-        // create sceen
+        // create screen
         this.inputGameId = document.getElementById("inputGameId")
         if (!this.inputGameId) {
             console.error("One or more required UI elements required for the create screen are missing")
+        }
+
+        // ready screen
+        this.gameIdDisplay = document.getElementById("gameIdDisplay")
+        if (!this.gameIdDisplay) {
+            console.error("One or more required UI elements required for the ready screen are missing")
         }
 
         // hint submit screen
@@ -102,7 +108,9 @@ class GameSocket {
         this.handlers = new Map();
         this.on("AllowJoin", (data) => {
             this.playerId = data.playerId
+
             this.ui.setUIstate("ready")
+            this.ui.gameIdDisplay.textContent = this.gameId;
         });
         this.on("PlayerJoined", (data) => {
             this.updatePlayerList(data.players);

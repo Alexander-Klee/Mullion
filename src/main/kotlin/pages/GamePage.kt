@@ -41,9 +41,13 @@ fun FlowContent.GamePage() {
             }
         }
 
-
         div(classes = "state-view") { // waiting screen to ready player
             attributes["data-for-state"] = "ready"
+
+            +"Game ID: "
+            p {
+                id = "gameIdDisplay"
+            }
 
             +"Waiting for other players..."
             br
