@@ -30,17 +30,15 @@ sealed interface ClientEvent {
 @Serializable
 sealed interface ServerEvent {
     @Serializable
+    @SerialName("PlayerJoined")
+    data class PlayerJoined(val players: List<Pair<String, String>>) : ServerEvent
+    @Serializable
     @SerialName("AllowJoin")
-    data class AllowJoin(val players: List<String>) : ServerEvent
+    data class AllowJoin(val playerId: String) : ServerEvent
 
     @Serializable
     @SerialName("ServerReady")
     object ServerReady : ServerEvent
-
-    @Serializable
-    @SerialName("RequestHint")
-    data class RequestHint(val scaleId: Int, val category: Category, val target: Int) : ServerEvent
-
     @Serializable
     @SerialName("StartGame")
     data object StartGame : ServerEvent
@@ -50,12 +48,16 @@ sealed interface ServerEvent {
     data object EndGame : ServerEvent
 
     @Serializable
-    @SerialName("Score")
-    data class Score(val score: Int) : ServerEvent
+    @SerialName("RequestHint")
+    data class RequestHint(val scaleId: Int, val category: Category, val target: Int) : ServerEvent
 
     @Serializable
     @SerialName("RequestGuess")
     data class RequestGuess(val scaleId: Int, val category: Category, val hint: String) : ServerEvent
+
+    @Serializable
+    @SerialName("Score")
+    data class Score(val score: Int) : ServerEvent
 
     @Serializable
     @SerialName("Error")
@@ -73,7 +75,7 @@ class Category(val lowDescription: String, val highDescription: String) {
     }
 }
 
-class Scale(val id: Int, val category: Category, val target: Int, var hint: String?){
+class Scale(val id: Int, val category: Category, val target: Int, var hint: String?, val player: Player){
     companion object {
         private val idSequence = AtomicInteger(1)
 
@@ -83,7 +85,8 @@ class Scale(val id: Int, val category: Category, val target: Int, var hint: Stri
          */
         fun generate(
             minTarget: Int = 1,
-            maxTarget: Int = 100
+            maxTarget: Int = 100,
+            player: Player
         ): Scale {
             val randomCategory = Category.categories.random()
             val randomTarget = Random.nextInt(minTarget, maxTarget + 1)
@@ -92,7 +95,8 @@ class Scale(val id: Int, val category: Category, val target: Int, var hint: Stri
                 id = idSequence.getAndIncrement(),
                 category = randomCategory,
                 target = randomTarget,
-                hint = null
+                hint = null,
+                player = player
             )
         }
     }
@@ -105,12 +109,14 @@ enum class PlayerState {
 }
 
 class Player(val id: String, val name: String, var state: PlayerState = PlayerState.NOT_READY, val session: WebSocketServerSession) {
-    val scales = mutableListOf<Scale>()
     var currentGuess: Int? = null
 
-    fun addScale(): Scale {
-        scales.add(Scale.generate())
-        return scales.last()
+    var numScales = 0
+
+    fun newScale(): Scale {
+        val scale = Scale.generate(player = this)
+        numScales++
+        return scale
     }
 }
 
@@ -121,12 +127,13 @@ enum class GameState {
     COMPLETED
 }
 
-class Game(val id: String, val numScales: Int = 3) {
+class Game(val id: String, val numPlayerScales: Int = 3) {
     val players = mutableListOf<Player>()
     var state = GameState.WAITING_FOR_PLAYERS
-    var currentPlayerIdx: Int = 0
-    var guessRound: Int = 0
     var score = 0
+
+    var scales: MutableList<Scale> = mutableListOf()
+    var currentScale = 0
 
     fun evaluateScore(guess: Int, target: Int): Int {
         val difference = kotlin.math.abs(guess - target)
@@ -139,22 +146,6 @@ class Game(val id: String, val numScales: Int = 3) {
         }
     }
 
-    fun getNextScale(): Pair<Player, Scale>? {
-        val player = players[currentPlayerIdx]
-        val scale = player.scales[guessRound]
-        if (guessRound >= numScales) {
-            if (currentPlayerIdx >= players.size) { // FIXME
-                state = GameState.COMPLETED
-                return null
-            }
-            currentPlayerIdx += 1
-        } else {
-            guessRound += 1;
-        }
-
-        return Pair(player, scale);
-    }
-
     suspend fun broadcast(event: ServerEvent, except: Player? = null) {
         players.forEach { player ->
             if (player != except) {
@@ -165,7 +156,7 @@ class Game(val id: String, val numScales: Int = 3) {
 
     suspend fun addPlayer(playerId: String, name: String, session: WebSocketServerSession) {
         players.add(Player(playerId, name, session = session))
-        broadcast(ServerEvent.AllowJoin(players.map { it.name }))
+        broadcast(ServerEvent.PlayerJoined(players.map { Pair(it.id, it.name) }))
     }
 
     suspend fun handleEvent(playerId: String, event: ClientEvent, session: WebSocketServerSession): List<ServerEvent> {
@@ -189,25 +180,36 @@ class Game(val id: String, val numScales: Int = 3) {
                 if (players.all { it.state == PlayerState.READY }) {
                     state = GameState.HINTS
                     broadcast(ServerEvent.ServerReady)
-                }
 
-                // TODO: delay sending of RequestHints until after all are Ready, but for now this is fine.
-                val s = player.addScale()
-                listOf(ServerEvent.RequestHint(s.id, s.category, s.target))
+                    // give every player a scale to submit hints for
+                    for (p in players) {
+                        val newScale = p.newScale()
+                        scales.add(newScale)
+
+                        p.session.sendSerialized<ServerEvent>(ServerEvent.RequestHint(
+                            scales.lastIndex, newScale.category, newScale.target
+                        ))
+                    }
+                }
+                emptyList()
             }
 
             is ClientEvent.SubmitHint -> {
                 if (state != GameState.HINTS)
                     return listOf(ServerEvent.Error("Game is not in a state to accept hints."))
 
-                player.scales.find { it.id == event.scaleId }?.let { scale ->
-                    scale.hint = event.hint
-                } ?: return listOf(ServerEvent.Error("Scale not found for the player."))
+                if (event.scaleId < 0 || event.scaleId >= scales.size)
+                    return listOf(ServerEvent.Error("Invalid scale ID: ${event.scaleId}"))
+                if (scales[event.scaleId].hint != null)
+                    return listOf(ServerEvent.Error("Hint for scale ID ${event.scaleId} has already been submitted."))
+
+                scales[event.scaleId].hint = event.hint
 
                 // New Scale until limit reached
-                if (player.scales.size < numScales) {
-                    val newScale = player.addScale()
-                    return listOf(ServerEvent.RequestHint(newScale.id, newScale.category, newScale.target))
+                if (player.numScales < numPlayerScales) {
+                    val newScale = player.newScale()
+                    scales.add(newScale)
+                    return listOf(ServerEvent.RequestHint(scales.lastIndex, newScale.category, newScale.target))
                 } else {
                     // All scales for this player have hints submitted
                     player.state = PlayerState.SUBMITTED_ALL_HINTS
@@ -215,15 +217,12 @@ class Game(val id: String, val numScales: Int = 3) {
                     if (players.all { it.state == PlayerState.SUBMITTED_ALL_HINTS }) {
                         state = GameState.GUESSES
                         broadcast(ServerEvent.StartGame)
+                        currentScale = 0
 
-                        // TODO: delay sending of RequestHints until after all are Ready, but for now this is fine.
-                        val (scalePlayer, scale) = getNextScale()
-                            ?: return listOf(ServerEvent.Error("No more scales available for guessing.")) // TODO
-
-                        // The scale player needs to ignore it
+                        val scale = scales[currentScale]
                         broadcast(
                             ServerEvent.RequestGuess(
-                                scale.id,
+                                currentScale,
                                 scale.category,
                                 scale.hint ?: "Error: No hint provided"
                             )
@@ -243,22 +242,27 @@ class Game(val id: String, val numScales: Int = 3) {
                 if (players.all { it.currentGuess != null }) {
                     // All players have submitted guesses
                     for (p in players) {
-                        val scale = p.scales[guessRound] // FXIME is this the correct idx?
-                        score += evaluateScore(p.currentGuess!!, scale.target)
+                        score += evaluateScore(p.currentGuess!!, scales[currentScale].target)
                     }
                     broadcast(ServerEvent.Score(score))
 
-                    val nxt = getNextScale()
-                    if (nxt == null) {
+                    // clear current guesses for next round
+                    players.forEach { it.currentGuess = null }
+
+                    currentScale++
+                    // end game
+                    if (currentScale >= scales.size) {
                         state = GameState.COMPLETED
                         broadcast(ServerEvent.EndGame)
                         GameRegistry.endGame(id)
                         return emptyList()
                     }
-                    val (scalePlayer, scale) = nxt
+
+                    // new round
+                    val scale = scales[currentScale]
                     broadcast(
                         ServerEvent.RequestGuess(
-                            scale.id,
+                            currentScale,
                             scale.category,
                             scale.hint ?: "Error: No hint provided"
                         )
@@ -313,5 +317,33 @@ object GameRegistry {
         playerToGame.entries.removeIf { it.value.id == gameId }
     }
 
+    fun createGame(): String {
+        val game = Game(generateUniqueGameId())
+        activeGames[game.id] = game
+
+        return game.id
+    }
+
+
     fun getActiveGamesCount(): Int = activeGames.size
+
+    private fun generateUniqueGameId(): String {
+        var id: String
+        do {
+            id = (1..4)
+                .map { ('A'..'Z').random() }
+                .joinToString("")
+        } while (activeGames.containsKey(id))
+        return id
+    }
+
+    fun generateUniquePlayerId(): String {
+        var id: String
+        do {
+            id = (1..8)
+                .map { ('A'..'Z').random() }
+                .joinToString("")
+        } while (playerToGame.containsKey(id))
+        return id
+    }
 }

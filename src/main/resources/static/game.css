@@ -1,0 +1,17 @@
+/* Hide game state containers by default */
+.state-view {
+    display: none;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+/* Show only the container matching data-state on #gameContainer */
+#gameContainer[data-state="create"] [data-for-state="create"],
+#gameContainer[data-state="ready"] [data-for-state="ready"],
+#gameContainer[data-state="hint"] [data-for-state="hint"],
+#gameContainer[data-state="guess"] [data-for-state="guess"],
+#gameContainer[data-state="score"] [data-for-state="score"],
+#gameContainer[data-state="waiting"] [data-for-state="waiting"],
+#gameContainer[data-state="gameover"] [data-for-state="gameover"] {
+    display: flex;
+}

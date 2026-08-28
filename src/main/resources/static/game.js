@@ -1,0 +1,265 @@
+
+class GameUIElements {
+    constructor() {
+        this.gameContainer = document.getElementById("gameContainer");
+        if (!this.gameContainer) {
+            console.error("The game container is missing.");
+        }
+
+        // create sceen
+        this.inputGameId = document.getElementById("inputGameId")
+        if (!this.inputGameId) {
+            console.error("One or more required UI elements required for the create screen are missing")
+        }
+
+        // hint submit screen
+        this.hintLowDescription = document.getElementById("hintLowDescription");
+        this.hintHighDescription = document.getElementById("hintHighDescription");
+        this.hintTarget = document.getElementById("hintTarget");
+        this.hintInput = document.getElementById("hintInput");
+        if (!this.hintLowDescription || !this.hintHighDescription || !this.hintTarget || !this.hintInput) {
+            console.error("One or more required UI elements for hint submit screen are missing.");
+        }
+
+        // guess submit screen
+        this.guessLowDescription = document.getElementById("guessLowDescription");
+        this.guessHighDescription = document.getElementById("guessHighDescription");
+        this.guessHint = document.getElementById("guessHint");
+        this.guessInput = document.getElementById("guessInput");
+        if (!this.guessLowDescription || !this.guessHighDescription || !this.guessHint || !this.guessInput) {
+            console.error("One or more required UI elements for guess submit screen are missing.");
+        }
+
+        // Score screen
+        this.scoreDisplay = document.getElementById("scoreDisplay");
+        if (!this.scoreDisplay) {
+            console.error("The score display element is missing.");
+        }
+
+        // Gameover screen
+        this.gameoverScoreDisplay = document.getElementById("gameoverScoreDisplay");
+        if (!this.gameoverScoreDisplay) {
+            console.error("The gameover score display element is missing.");
+        }
+
+    }
+}
+
+class GameSocket {
+    score
+
+    constructor(gameId, ui) {
+        this.gameId = gameId
+        this.playerName = "alice"
+        this.playerId = "?"
+        this.players = []
+        this.currentScaleId = 0
+
+        this.minScreenTimeMs = 2000;
+        this.currentStateStartTime = 0;
+        this.isTransitioning = false;
+        this.stateQueue = [];
+
+        this.ui = ui
+
+        // Event Handlers
+        this.handlers = new Map();
+        this.on("AllowJoin", (data) => {
+            this.playerId = data.playerId
+            this.setUIstate("ready")
+        });
+        this.on("PlayerJoined", (data) => {
+            this.updatePlayerList(data.players);
+        });
+        this.on("ServerReady", (data) => {
+            this.setUIstate("waiting")
+        });
+        this.on("RequestHint", (data) => {
+            // console.log(`Give a hint for scale ${data.scaleId}, categoryLow: ${data.category.lowDescription}, categoryHigh: ${data.category.highDescription}, target ${data.target}`);
+
+            this.currentScaleId = data.scaleId;
+            this.ui.hintHighDescription.textContent = data.category.highDescription;
+            this.ui.hintLowDescription.textContent = data.category.lowDescription;
+            this.ui.hintTarget.textContent = data.target;
+
+            this.setUIstate("hint")
+        });
+        this.on("StartGame", (data) => {
+            // TODO?
+        });
+        this.on("RequestGuess", (data) => {
+            // TODO ignore own scale
+            // console.log(`Given a hint for scale ${data.scaleId}, categoryLow: ${data.category.lowDescription}, categoryHigh: ${data.category.highDescription}, hint: ${data.hint}`);
+
+            this.currentScaleId = data.scaleId;
+            this.ui.guessHighDescription.textContent = data.category.highDescription;
+            this.ui.guessLowDescription.textContent = data.category.lowDescription;
+            this.ui.guessHint.textContent = data.hint;
+
+            this.setUIstate("guess")
+        });
+        this.on("Score", (data) => {
+            this.score = data.score;
+            this.ui.scoreDisplay.textContent = data.score;
+            this.setUIstate("score")
+        });
+        this.on("EndGame", () => {
+            this.ui.gameoverScoreDisplay.textContent = this.score;
+            this.setUIstate("gameover")
+        });
+        this.on("Error", (data) => {
+            console.error("Server error:", data.message);
+        });
+
+        this.ws = new WebSocket("game")
+        this.ws.onmessage = (event) => {
+            try {
+                const data = JSON.parse(event.data);
+                const eventType = data.type;
+
+                if (this.handlers.has(eventType)) {
+                    this.handlers.get(eventType)(data);
+                } else {
+                    console.error("Unhandled event type:", eventType, data);
+                }
+            } catch (err) {
+                console.error("Failed to parse incoming WebSocket message:", err);
+            }
+        };
+
+        this.ws.onopen = () => {
+            this.requestJoin();
+        }
+        this.ws.onclose = (event) => {
+            console.error(`Disconnected from server. Code: ${event.code}, Reason: "${event.reason}"`);
+        };
+        this.ws.onerror = (err) => console.error("WebSocket error:", err);
+    }
+
+    on(eventType, callback) {
+        this.handlers.set(eventType, callback);
+    }
+
+    requestJoin() {
+        this.sendEvent("RequestJoin", { gameId: this.gameId, name: this.playerName });
+        this.setUIstate("waiting")
+    }
+    clientReady() {
+        this.sendEvent("ClientReady");
+        this.setUIstate("waiting")
+    }
+    submitHint(hint) {
+        this.sendEvent("SubmitHint", { scaleId: this.currentScaleId, hint });
+        this.setUIstate("waiting")
+    }
+    submitGuess(scaleId, guess) {
+        this.sendEvent("SubmitGuess", { scaleId, guess });
+        this.setUIstate("waiting")
+    }
+
+    sendEvent(type, payload = {}) {
+        if (this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({ type, ...payload }));
+        }
+    }
+
+    setUIstate(state) {
+        this.stateQueue.push(state);
+        this.updateUIstate()
+    }
+
+    updateUIstate() {
+        if (this.isTransitioning || this.stateQueue.length === 0) {
+            return;
+        }
+
+        const currentState = this.ui.gameContainer.dataset.state;
+
+        if (this.stateQueue[0] === currentState) {
+            this.stateQueue.shift();
+            this.updateUIstate();
+            return;
+        }
+
+        const statesWithMinDisplayTime = ["hint", "guess", "score"];
+        const elapsed = Date.now() - this.currentStateStartTime;
+
+        // Delay transition ONLY if the CURRENT state requires minimum time and hasn't met it yet
+        if (statesWithMinDisplayTime.includes(currentState) && elapsed < this.minScreenTimeMs) {
+            this.isTransitioning = true;
+            setTimeout(() => {
+                this.isTransitioning = false;
+                this.updateUIstate();
+            }, this.minScreenTimeMs - elapsed);
+            return;
+        }
+
+        this.ui.gameContainer.dataset.state = this.stateQueue.shift();
+        this.currentStateStartTime = Date.now();
+
+        this.updateUIstate();
+    }
+
+    updatePlayerList(players) {
+        this.players = players;
+
+        // TODO UI
+    }
+}
+
+class Game {
+    gameSocket;
+    ui;
+
+    constructor(ui) {
+        this.ui = ui;
+
+        document.getElementById("createGameBtn").addEventListener("click", async () => {
+            let gameId = "?";
+
+            try {
+                const response = await fetch("/createGame", { method: "POST" });
+                gameId = await response.text();
+                console.log("Game created:", gameId);
+            } catch (err) {
+                console.error("Error creating game:", err);
+            }
+
+            this.gameSocket = new GameSocket(gameId, ui)
+        });
+
+        document.getElementById("joinGameBtn").addEventListener("click", async () => {
+            let gameId = ui.inputGameId.value.trim();
+            if (gameId) {
+                console.error("Error joining game!");
+            }
+
+            this.gameSocket = new GameSocket(gameId, this.ui)
+        });
+
+        document.getElementById("readyGameBtn").addEventListener("click", async () => {
+            this.gameSocket.clientReady()
+        });
+
+        document.getElementById("submitHintBtn").addEventListener("click", async () => {
+            const hint = this.gameSocket.ui.hintInput.value.trim();
+
+            if (hint) {
+                this.gameSocket.submitHint(hint);
+                this.gameSocket.ui.hintInput.value = "";
+            }
+        });
+
+        document.getElementById("submitGuessBtn").addEventListener("click", async () => {
+            const guess = this.gameSocket.ui.guessInput.value.trim();
+
+            if (guess) {
+                this.gameSocket.submitGuess(this.gameSocket.currentScaleId, guess);
+                this.gameSocket.ui.guessInput.value = "";
+            }
+        });
+    }
+}
+
+const gameUI = new GameUIElements()
+const game = new Game(gameUI);
