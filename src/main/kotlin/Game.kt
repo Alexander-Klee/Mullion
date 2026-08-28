@@ -249,6 +249,7 @@ class Game(val id: String, val numPlayerScales: Int = 3) {
                     // clear current guesses for next round
                     players.forEach { it.currentGuess = null }
 
+                    // TODO shuffle this, since it will reflect the order in which players submitted their guesses
                     currentScale++
                     // end game
                     if (currentScale >= scales.size) {
