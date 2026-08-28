@@ -22,23 +22,23 @@ fun FlowContent.GamePage() {
 
             +"Player Name: "
             input(type = InputType.text) {
-                id = "inputPlayerName"
+                attributes["data-ref"] = "inputPlayerName"
                 placeholder = "Enter your name..."
             }
 
             +"Click the button below to create a new game."
             button(classes = "btn btn-primary", type = ButtonType.button) {
-                id = "createGameBtn"
+                attributes["data-ref"] = "createGameButton"
                 +"Create Game"
             }
 
             +"Click the button below to join a game."
             input(type = InputType.text) {
-                id = "inputGameId"
+                attributes["data-ref"] = "inputGameId"
                 placeholder = "ID..."
             }
             button(classes = "btn btn-primary", type = ButtonType.button) {
-                id = "joinGameBtn"
+                attributes["data-ref"] = "joinGameButton"
                 +"Join"
             }
         }
@@ -48,19 +48,18 @@ fun FlowContent.GamePage() {
 
             +"Game ID: "
             p {
-                id = "gameIdDisplay"
+                attributes["data-ref"] = "gameIdDisplay"
             }
 
             +"Waiting for other players..."
-            br
             button(classes = "btn btn-primary", type = ButtonType.button) {
-                id = "readyGameBtn"
+                attributes["data-ref"] = "readyGameButton"
                 +"Ready"
             }
 
             +"Other players in the game:"
             ul {
-                id = "playerList"
+                attributes["data-ref"] = "playerList"
             }
         }
 
@@ -71,21 +70,21 @@ fun FlowContent.GamePage() {
             +"Submit hints..."
             br
             p {
-               id = "hintLowDescription"
+                attributes["data-ref"] = "hintLowDescription"
             }
             p {
-                id = "hintHighDescription"
+                attributes["data-ref"] = "hintHighDescription"
             }
             p {
-                id = "hintTarget"
+                attributes["data-ref"] = "hintTarget"
             }
             input {
-                id = "hintInput"
+                attributes["data-ref"] = "hintInput"
                 type = InputType.text
                 placeholder = "Enter your hint..."
             }
             button {
-                id = "submitHintBtn"
+                attributes["data-ref"] = "submitHintButton"
                 +"Submit Hint"
             }
         }
@@ -94,23 +93,22 @@ fun FlowContent.GamePage() {
             attributes["data-for-state"] = "guess"
 
             +"Submit guesses"
-            br
             p {
-                id = "guessLowDescription"
+                attributes["data-ref"] = "guessLowDescription"
             }
             p {
-                id = "guessHighDescription"
+                attributes["data-ref"] = "guessHighDescription"
             }
             p {
-                id = "guessHint"
+                attributes["data-ref"] = "guessHint"
             }
             input {
-                id = "guessInput"
+                attributes["data-ref"] = "guessInput"
                 type = InputType.number
                 placeholder = "Enter your guess..."
             }
             button {
-                id = "submitGuessBtn"
+                attributes["data-ref"] = "submitGuessButton"
                 +"Submit Guess"
             }
         }
@@ -125,9 +123,8 @@ fun FlowContent.GamePage() {
             attributes["data-for-state"] = "score"
 
             +"New Score: "
-            br
             p {
-                id = "scoreDisplay"
+                attributes["data-ref"] = "scoreDisplay"
             }
         }
 
@@ -135,9 +132,8 @@ fun FlowContent.GamePage() {
             attributes["data-for-state"] = "gameover"
 
             +"Game Over, Score: "
-            br
             p {
-                id = "gameoverScoreDisplay"
+                attributes["data-ref"] = "gameoverScoreDisplay"
             }
         }
 

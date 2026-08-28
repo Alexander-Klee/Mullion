@@ -11,48 +11,38 @@ class GameUIElements {
             console.error("The game container is missing.");
         }
 
-        // create screen
-        this.inputGameId = document.getElementById("inputGameId")
-        this.inputPlayerName = document.getElementById("inputPlayerName")
-        if (!this.inputGameId || !this.inputPlayerName) {
-            console.error("One or more required UI elements required for the create screen are missing")
-        }
+        // add every html tag with the 'data-ref' attribute set as a js element
+        this.gameContainer.querySelectorAll("[data-ref]").forEach(el => {
+            this[el.dataset.ref] = el;
+        });
 
-        // ready screen
-        this.gameIdDisplay = document.getElementById("gameIdDisplay")
-        this.playerList = document.getElementById("playerList")
-        if (!this.gameIdDisplay || !this.playerList) {
-            console.error("One or more required UI elements required for the ready screen are missing")
-        }
+        this.requireUiElements([
+            "inputPlayerName",
+            "createGameButton",
+            "inputGameId",
+            "joinGameButton",
+            "gameIdDisplay",
+            "readyGameButton",
+            "playerList",
+            "hintLowDescription",
+            "hintHighDescription",
+            "hintTarget",
+            "hintInput",
+            "submitHintButton",
+            "guessLowDescription",
+            "guessHighDescription",
+            "guessHint",
+            "guessInput",
+            "submitGuessButton",
+            "scoreDisplay",
+            "gameoverScoreDisplay"
+        ]);
+    }
 
-        // hint submit screen
-        this.hintLowDescription = document.getElementById("hintLowDescription");
-        this.hintHighDescription = document.getElementById("hintHighDescription");
-        this.hintTarget = document.getElementById("hintTarget");
-        this.hintInput = document.getElementById("hintInput");
-        if (!this.hintLowDescription || !this.hintHighDescription || !this.hintTarget || !this.hintInput) {
-            console.error("One or more required UI elements for hint submit screen are missing.");
-        }
-
-        // guess submit screen
-        this.guessLowDescription = document.getElementById("guessLowDescription");
-        this.guessHighDescription = document.getElementById("guessHighDescription");
-        this.guessHint = document.getElementById("guessHint");
-        this.guessInput = document.getElementById("guessInput");
-        if (!this.guessLowDescription || !this.guessHighDescription || !this.guessHint || !this.guessInput) {
-            console.error("One or more required UI elements for guess submit screen are missing.");
-        }
-
-        // Score screen
-        this.scoreDisplay = document.getElementById("scoreDisplay");
-        if (!this.scoreDisplay) {
-            console.error("The score display element is missing.");
-        }
-
-        // Gameover screen
-        this.gameoverScoreDisplay = document.getElementById("gameoverScoreDisplay");
-        if (!this.gameoverScoreDisplay) {
-            console.error("The gameover score display element is missing.");
+    requireUiElements(requiredElements) {
+        const missing = requiredElements.filter(key => !this[key]);
+        if (missing.length > 0) {
+            throw new Error(`Missing required UI elements: ${missing.join(", ")}`);
         }
     }
 
@@ -229,7 +219,7 @@ class Game {
     constructor(ui) {
         this.ui = ui;
 
-        document.getElementById("createGameBtn").addEventListener("click", async () => {
+        this.ui.createGameButton.addEventListener("click", async () => {
             let gameId = "?";
 
             try {
@@ -246,7 +236,7 @@ class Game {
             this.gameSocket = new GameSocket(gameId, ui)
         });
 
-        document.getElementById("joinGameBtn").addEventListener("click", async () => {
+        this.ui.joinGameButton.addEventListener("click", async () => {
             let gameId = ui.inputGameId.value.trim();
             if (gameId) {
                 this.ui.setUIstate("waiting")
@@ -256,12 +246,12 @@ class Game {
             }
         });
 
-        document.getElementById("readyGameBtn").addEventListener("click", async () => {
+        this.ui.readyGameButton.addEventListener("click", async () => {
             this.ui.setUIstate("waiting")
             this.gameSocket.clientReady()
         });
 
-        document.getElementById("submitHintBtn").addEventListener("click", async () => {
+        this.ui.submitHintButton.addEventListener("click", async () => {
             const hint = this.gameSocket.ui.hintInput.value.trim();
 
             if (hint) {
@@ -271,7 +261,7 @@ class Game {
             }
         });
 
-        document.getElementById("submitGuessBtn").addEventListener("click", async () => {
+        this.ui.submitGuessButton.addEventListener("click", async () => {
             const guess = this.gameSocket.ui.guessInput.value.trim();
 
             if (guess) {
