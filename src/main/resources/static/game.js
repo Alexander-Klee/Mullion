@@ -178,19 +178,15 @@ class GameSocket {
 
     requestJoin() {
         this.sendEvent("RequestJoin", { gameId: this.gameId, name: this.playerName });
-        this.ui.setUIstate("waiting")
     }
     clientReady() {
         this.sendEvent("ClientReady");
-        this.ui.setUIstate("waiting")
     }
     submitHint(hint) {
         this.sendEvent("SubmitHint", { scaleId: this.currentScaleId, hint });
-        this.ui.setUIstate("waiting")
     }
     submitGuess(scaleId, guess) {
         this.sendEvent("SubmitGuess", { scaleId, guess });
-        this.ui.setUIstate("waiting")
     }
 
     sendEvent(type, payload = {}) {
@@ -218,7 +214,10 @@ class Game {
 
             try {
                 const response = await fetch("/createGame", { method: "POST" });
+                this.ui.setUIstate("waiting")
                 gameId = await response.text();
+
+                // TODO: Display the gameId to the user in the UI
                 console.log("Game created:", gameId);
             } catch (err) {
                 console.error("Error creating game:", err);
@@ -230,13 +229,15 @@ class Game {
         document.getElementById("joinGameBtn").addEventListener("click", async () => {
             let gameId = ui.inputGameId.value.trim();
             if (gameId) {
-                console.error("Error joining game!");
+                this.ui.setUIstate("waiting")
+                this.gameSocket = new GameSocket(gameId, this.ui)
+            } else {
+                console.error("Game ID is required to join a game.");
             }
-
-            this.gameSocket = new GameSocket(gameId, this.ui)
         });
 
         document.getElementById("readyGameBtn").addEventListener("click", async () => {
+            this.ui.setUIstate("waiting")
             this.gameSocket.clientReady()
         });
 
@@ -244,6 +245,7 @@ class Game {
             const hint = this.gameSocket.ui.hintInput.value.trim();
 
             if (hint) {
+                this.ui.setUIstate("waiting")
                 this.gameSocket.submitHint(hint);
                 this.gameSocket.ui.hintInput.value = "";
             }
@@ -253,6 +255,7 @@ class Game {
             const guess = this.gameSocket.ui.guessInput.value.trim();
 
             if (guess) {
+                this.ui.setUIstate("waiting")
                 this.gameSocket.submitGuess(this.gameSocket.currentScaleId, guess);
                 this.gameSocket.ui.guessInput.value = "";
             }
