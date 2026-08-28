@@ -13,7 +13,8 @@ class GameUIElements {
 
         // create screen
         this.inputGameId = document.getElementById("inputGameId")
-        if (!this.inputGameId) {
+        this.inputPlayerName = document.getElementById("inputPlayerName")
+        if (!this.inputGameId || !this.inputPlayerName) {
             console.error("One or more required UI elements required for the create screen are missing")
         }
 
@@ -201,6 +202,7 @@ class GameSocket {
     }
 
     requestJoin() {
+        this.playerName = this.ui.inputPlayerName.value.trim();
         this.sendEvent("RequestJoin", { gameId: this.gameId, name: this.playerName });
     }
     clientReady() {

@@ -20,6 +20,12 @@ fun FlowContent.GamePage() {
         div(classes = "state-view") { // Create/Join Game
             attributes["data-for-state"] = "create"
 
+            +"Player Name: "
+            input(type = InputType.text) {
+                id = "inputPlayerName"
+                placeholder = "Enter your name..."
+            }
+
             +"Click the button below to create a new game."
             button(classes = "btn btn-primary", type = ButtonType.button) {
                 id = "createGameBtn"
