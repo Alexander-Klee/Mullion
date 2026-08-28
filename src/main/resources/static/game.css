@@ -5,6 +5,11 @@
     gap: 0.75rem;
 }
 
+input, button {
+    width: fit-content;
+    min-width: 10em;
+}
+
 /* Show only the container matching data-state on #gameContainer */
 #gameContainer[data-state="create"] [data-for-state="create"],
 #gameContainer[data-state="ready"] [data-for-state="ready"],

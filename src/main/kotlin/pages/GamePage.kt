@@ -21,16 +21,12 @@ fun FlowContent.GamePage() {
             attributes["data-for-state"] = "create"
 
             +"Click the button below to create a new game."
-            br
             button(classes = "btn btn-primary", type = ButtonType.button) {
                 id = "createGameBtn"
                 +"Create Game"
             }
-            br
-            br
 
             +"Click the button below to join a game."
-            br
             input(type = InputType.text) {
                 id = "inputGameId"
                 placeholder = "ID..."
