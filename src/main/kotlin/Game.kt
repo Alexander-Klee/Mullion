@@ -57,7 +57,7 @@ sealed interface ServerEvent {
 
     @Serializable
     @SerialName("Score")
-    data class Score(val score: Int) : ServerEvent
+    data class Score(val score: Int, val target: Int) : ServerEvent
 
     @Serializable
     @SerialName("Error")
@@ -244,7 +244,7 @@ class Game(val id: String, val numPlayerScales: Int = 3) {
                     for (p in players) {
                         score += evaluateScore(p.currentGuess!!, scales[currentScale].target)
                     }
-                    broadcast(ServerEvent.Score(score))
+                    broadcast(ServerEvent.Score(score, scales[currentScale].target))
 
                     // clear current guesses for next round
                     players.forEach { it.currentGuess = null }
@@ -319,7 +319,7 @@ object GameRegistry {
     }
 
     fun createGame(): String {
-        val game = Game(generateUniqueGameId())
+        val game = Game(generateUniqueGameId(), numPlayerScales = 2)
         activeGames[game.id] = game
 
         return game.id

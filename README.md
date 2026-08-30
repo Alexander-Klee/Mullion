@@ -59,7 +59,7 @@ sequenceDiagram
 	    Server->>Player1: RequestGuess(ScaleId, Category, Hint)
 	    Player1->>Server: SubmitGuess(ScaleId, Guess)
 	    Note over Server,Player*: All Players made guess (except owning Player?)
-	    Server-->>Player*: Score
+	    Server-->>Player*: Score(Score, Target)
 	end
 	
 	Server-->>Player*: End Game
@@ -67,7 +67,9 @@ sequenceDiagram
 ```
 ## TODO
 
-- [ ] Delete older games
+- [ ] Delete older games (or when all have disconnected)
+- [ ] Dont give the same category twice
+- [ ] Show the correct answer after each round
 - [ ] Factor out categories to file
 - [ ] Disable guessing on hints oneself submitted
 - [ ] better feedback on scoring

@@ -35,6 +35,7 @@ class GameUIElements {
             "guessInput",
             "submitGuessButton",
             "scoreDisplay",
+            "targetDisplay",
             "gameoverScoreDisplay"
         ]);
     }
@@ -151,6 +152,7 @@ class GameSocket {
         this.on("Score", (data) => {
             this.score = data.score;
             this.ui.scoreDisplay.textContent = data.score;
+            this.ui.targetDisplay.textContent = data.target;
             this.ui.setUIstate("score")
         });
         this.on("EndGame", () => {

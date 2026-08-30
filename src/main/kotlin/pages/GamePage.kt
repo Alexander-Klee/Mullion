@@ -113,7 +113,7 @@ fun FlowContent.GamePage() {
             }
         }
 
-        div(classes = "state-view") { // show score
+        div(classes = "state-view") { // waiting
             attributes["data-for-state"] = "waiting"
 
             +"Waiting for other players..."
@@ -125,6 +125,10 @@ fun FlowContent.GamePage() {
             +"New Score: "
             p {
                 attributes["data-ref"] = "scoreDisplay"
+            }
+            +"The target was:"
+            p {
+                attributes["data-ref"] = "targetDisplay"
             }
         }
 
