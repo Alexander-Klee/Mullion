@@ -68,9 +68,29 @@ sealed interface ServerEvent {
 class Category(val lowDescription: String, val highDescription: String) {
     companion object {
         val categories = listOf(
-            Category("Soft", "Hard"),
-            Category("Low Risk", "High Risk"),
-            Category("Low Cost", "High Cost")
+//            Category("Soft", "Hard"),
+//            Category("Low Risk", "High Risk"),
+//            Category("Low Cost", "High Cost"),
+//            Category("Banane", "Apfel"),
+//            Category("Annoying", "Entertaining"),
+            Category("Juliane", "Alex"),
+//            Category("Riecht Übel...", "Riecht gut!"),
+            Category("Introvertiert", "Extrovertiert"),
+            Category("Essbar", "Nicht Essbar"),
+            Category("Weißheit", "Wand-Tatoo Spruch"),
+            Category("Green Flag", "Red Flag"),
+//            Category("Würde ich meiner Mutter erzählen.", "Nehme ich ins Grab mit."),
+//            Category("Gründ für kleinen Streit in der Bezeiehung.", "Grund für Kriegserklärung."),
+            Category("Schlechtes Tattoo Motiv", "Gutes Tattoo Motiv"),
+//            Category("Legitime Entschuldigung für zu Spät kommen.", "Eklatante Lüge"),
+            Category("Antike Zauberformel.", "Ikea Möbelstück"),
+            Category("Aberglaube", "Wahrheit"),
+            Category("Guter Ort fürs erste Date.", "Direktes Todesurteil."),
+            Category("Könnte eine Sekte sein.", "Völlig normaler Hobby Verein."),
+            Category("Guter Name für Kind", "Legitimer Mobbing Grund"),
+            Category("Held mit bösen absichten.", "Tatsächlich netter Bösewicht"),
+            Category("Nettes Gesellschaftsspiel", "Ihr könnt ruhig ohne mich Spielen."),
+            Category("Gutes Geschenk", "Hast du das in der letzten Minute an der Tankstelle gekauft?"),
         )
     }
 }
@@ -276,6 +296,7 @@ class Game(val id: String, val numPlayerScales: Int = 3) {
     }
 }
 
+// TODO delete games older than a certain threshold to prevent memory leaks
 object GameRegistry {
     // Maps Player ID -> Game instance
     private val playerToGame = ConcurrentHashMap<String, Game>()
