@@ -67,16 +67,50 @@ fun FlowContent.GamePage() {
             attributes["data-for-state"] = "hint"
             // TODO rename requests to submit
 
-            +"Submit hints..."
-            br
-            p {
-                attributes["data-ref"] = "hintLowDescription"
-            }
-            p {
-                attributes["data-ref"] = "hintHighDescription"
-            }
-            p {
-                attributes["data-ref"] = "hintTarget"
+            +"Submit hints from 0 (top) to 100 (bottom)..."
+            div {
+                span(classes = "label-left") {
+                    attributes["data-for"] = "submitSlider"
+                    attributes["data-ref"] = "hintLowDescription"
+                    +"Default text"
+                }
+                input(type = InputType.range) {
+                    id = "submitSlider"
+                    attributes["data-ref"] = "hintTarget"
+                    min = "0"
+                    max = "100"
+                    value = "50"
+                    disabled = true
+//                    list = "quarterSteps" TODO: add steps (but w/o snapping?
+                }
+                span(classes = "label-right") {
+                    attributes["data-for"] = "submitSlider"
+                    attributes["data-ref"] = "hintHighDescription"
+                    +"Default text"
+                }
+//                dataList {
+//                    id = "quarterSteps"
+//                    option {
+//                        value = "0"
+//                        label = "0"
+//                    }
+//                    option {
+//                        value = "25"
+//                        label = "25"
+//                    }
+//                    option {
+//                        value = "50"
+//                        label = "50"
+//                    }
+//                    option {
+//                        value = "75"
+//                        label = "75"
+//                    }
+//                    option {
+//                        value = "100"
+//                        label = "100"
+//                    }
+//                }
             }
             input {
                 attributes["data-ref"] = "hintInput"
@@ -94,18 +128,29 @@ fun FlowContent.GamePage() {
 
             +"Submit guesses"
             p {
-                attributes["data-ref"] = "guessLowDescription"
-            }
-            p {
-                attributes["data-ref"] = "guessHighDescription"
-            }
-            p {
                 attributes["data-ref"] = "guessHint"
             }
-            input {
-                attributes["data-ref"] = "guessInput"
-                type = InputType.number
-                placeholder = "Enter your guess..."
+            div(classes = "range-wrapper") {
+                span(classes = "label-left") {
+                    attributes["data-for"] = "submitSlider"
+                    attributes["data-ref"] = "guessLowDescription"
+                    +"Default text"
+                }
+                input(type = InputType.range) {
+                    id = "submitSlider"
+                    attributes["data-ref"] = "guessInput"
+                    min = "0"
+                    max = "100"
+                    value = "50"
+//                    list = "quarterSteps"
+                }
+                span(classes = "label-right") {
+                    attributes["data-for"] = "submitSlider"
+                    attributes["data-ref"] = "guessHighDescription"
+                    +"Default text"
+                }
+
+
             }
             button {
                 attributes["data-ref"] = "submitGuessButton"

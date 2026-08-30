@@ -131,7 +131,7 @@ class GameSocket {
             this.currentScaleId = data.scaleId;
             this.ui.hintHighDescription.textContent = data.category.highDescription;
             this.ui.hintLowDescription.textContent = data.category.lowDescription;
-            this.ui.hintTarget.textContent = data.target;
+            this.ui.hintTarget.value = data.target;
 
             this.ui.setUIstate("hint")
         });
@@ -269,7 +269,7 @@ class Game {
             if (guess) {
                 this.ui.setUIstate("waiting")
                 this.gameSocket.submitGuess(this.gameSocket.currentScaleId, guess);
-                this.gameSocket.ui.guessInput.value = "";
+                this.gameSocket.ui.guessInput.value = 50;
             }
         });
     }
