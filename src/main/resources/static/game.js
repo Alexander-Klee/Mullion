@@ -139,13 +139,25 @@ class GameSocket {
             // TODO?
         });
         this.on("RequestGuess", (data) => {
-            // TODO ignore own scale
-            // console.log(`Given a hint for scale ${data.scaleId}, categoryLow: ${data.category.lowDescription}, categoryHigh: ${data.category.highDescription}, hint: ${data.hint}`);
+            // New Scale by other player
+            this.currentScaleId = data.scaleId;
+            this.ui.guessHighDescription.textContent = data.category.highDescription;
+            this.ui.guessLowDescription.textContent = data.category.lowDescription;
+            this.ui.guessHint.textContent = data.hint;
+            this.ui.guessInput.disabled = false;
+            this.ui.submitGuessButton.disabled = false;
+
+            this.ui.setUIstate("guess")
+        });
+        this.on("RequestYourGuess", (data) => {
+            // New Scale by this player
 
             this.currentScaleId = data.scaleId;
             this.ui.guessHighDescription.textContent = data.category.highDescription;
             this.ui.guessLowDescription.textContent = data.category.lowDescription;
             this.ui.guessHint.textContent = data.hint;
+            this.ui.guessInput.disabled = true;
+            this.ui.submitGuessButton.disabled = true;
 
             this.ui.setUIstate("guess")
         });

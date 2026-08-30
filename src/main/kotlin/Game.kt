@@ -54,6 +54,9 @@ sealed interface ServerEvent {
     @Serializable
     @SerialName("RequestGuess")
     data class RequestGuess(val scaleId: Int, val category: Category, val hint: String) : ServerEvent
+    @Serializable
+    @SerialName("RequestYourGuess")
+    data class RequestYourGuess(val scaleId: Int, val category: Category, val hint: String) : ServerEvent
 
     @Serializable
     @SerialName("Score")
@@ -174,6 +177,26 @@ class Game(val id: String, val numPlayerScales: Int = 3) {
         }
     }
 
+    suspend fun sendNewScale() {
+        // Broadcast the new scale to all players, except the one who submitted the hint
+        val scale = scales[currentScale]
+        broadcast(
+            ServerEvent.RequestGuess(
+                currentScale,
+                scale.category,
+                scale.hint ?: "Error: No hint provided"
+            ),
+            except = scale.player
+        )
+        scale.player.session.sendSerialized<ServerEvent>(
+            ServerEvent.RequestYourGuess(
+                currentScale,
+                scale.category,
+                scale.hint ?: "Error: No hint provided"
+            )
+        )
+    }
+
     suspend fun addPlayer(playerId: String, name: String, session: WebSocketServerSession) {
         players.add(Player(playerId, name, session = session))
         broadcast(ServerEvent.PlayerJoined(players.map { Pair(it.id, it.name) }))
@@ -239,14 +262,7 @@ class Game(val id: String, val numPlayerScales: Int = 3) {
                         broadcast(ServerEvent.StartGame)
                         currentScale = 0
 
-                        val scale = scales[currentScale]
-                        broadcast(
-                            ServerEvent.RequestGuess(
-                                currentScale,
-                                scale.category,
-                                scale.hint ?: "Error: No hint provided"
-                            )
-                        )
+                        sendNewScale()
                     }
                 }
 
@@ -258,13 +274,15 @@ class Game(val id: String, val numPlayerScales: Int = 3) {
                     return listOf(ServerEvent.Error("Game is not in a state to accept guesses."))
 
                 // Handle guess submission
+                val scale = scales[currentScale]
                 player.currentGuess = event.guess
-                if (players.all { it.currentGuess != null }) {
-                    // All players have submitted guesses
+                if (players.all { it.currentGuess != null || it == scale.player }) {
+                    // All players (except the one who submitted the guess) have submitted guesses
                     for (p in players) {
-                        score += evaluateScore(p.currentGuess!!, scales[currentScale].target)
+                        if (p == scale.player) continue
+                        score += evaluateScore(p.currentGuess!!, scale.target)
                     }
-                    broadcast(ServerEvent.Score(score, scales[currentScale].target))
+                    broadcast(ServerEvent.Score(score, scale.target))
 
                     // clear current guesses for next round
                     players.forEach { it.currentGuess = null }
@@ -280,14 +298,7 @@ class Game(val id: String, val numPlayerScales: Int = 3) {
                     }
 
                     // new round
-                    val scale = scales[currentScale]
-                    broadcast(
-                        ServerEvent.RequestGuess(
-                            currentScale,
-                            scale.category,
-                            scale.hint ?: "Error: No hint provided"
-                        )
-                    )
+                    sendNewScale()
                 }
                 emptyList()
             }
