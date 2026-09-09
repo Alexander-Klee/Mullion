@@ -2,10 +2,16 @@ plugins {
     kotlin("jvm") version "2.4.10"
     kotlin("plugin.serialization") version "2.0.20"
     id("io.ktor.plugin") version "3.4.2"
+
+    id("com.gradleup.shadow") version "9.4.1"
 }
 
 group = "de.amklee"
 version = "1.0-SNAPSHOT"
+
+application {
+    mainClass.set("de.amklee.MainKt")
+}
 
 repositories {
     mavenCentral()
