@@ -60,7 +60,7 @@ sealed interface ServerEvent {
 
     @Serializable
     @SerialName("Score")
-    data class Score(val score: Int, val target: Int) : ServerEvent
+    data class Score(val score: Int, val target: Int, val guesses: List<Triple<String, Int, Int>>) : ServerEvent
 
     @Serializable
     @SerialName("Error")
@@ -278,11 +278,15 @@ class Game(val id: String, val numPlayerScales: Int = 3) {
                 player.currentGuess = event.guess
                 if (players.all { it.currentGuess != null || it == scale.player }) {
                     // All players (except the one who submitted the guess) have submitted guesses
+                    val cleanGuesses = mutableListOf<Triple<String, Int, Int>>()
                     for (p in players) {
                         if (p == scale.player) continue
-                        score += evaluateScore(p.currentGuess!!, scale.target)
+
+                        val es = evaluateScore(p.currentGuess!!, scale.target)
+                        cleanGuesses += Triple(p.name, p.currentGuess!!, es)
+                        score += es
                     }
-                    broadcast(ServerEvent.Score(score, scale.target))
+                    broadcast(ServerEvent.Score(score, scale.target, cleanGuesses))
 
                     // clear current guesses for next round
                     players.forEach { it.currentGuess = null }

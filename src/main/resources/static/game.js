@@ -33,6 +33,7 @@ class GameUIElements {
             "submitGuessButton",
             "scoreDisplay",
             "targetDisplay",
+            "scoreList",
             "nextRoundButton",
             "gameoverScoreDisplay"
         ]);
@@ -140,6 +141,17 @@ class GameSocket {
             this.score = data.score;
             this.ui.scoreDisplay.textContent = data.score;
             this.ui.targetDisplay.textContent = data.target;
+
+            if (data.guesses) {
+                this.ui.scoreList.innerHTML = "";
+                this.ui.scoreList.appendChild(document.createElement("li")).textContent = "Player name, Player guess, Score";
+
+                data.guesses.forEach((guess) => {
+                    const li = document.createElement("li");
+                    li.textContent = `${guess.first}, ${guess.second}, ${guess.third}`;
+                    this.ui.scoreList.appendChild(li);
+                });
+            }
 
             this.ui.setUIState("score")
         });

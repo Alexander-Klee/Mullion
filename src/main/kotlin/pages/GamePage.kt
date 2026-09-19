@@ -176,6 +176,10 @@ fun FlowContent.GamePage() {
                 attributes["data-ref"] = "targetDisplay"
             }
 
+            ul {
+                attributes["data-ref"] = "scoreList"
+            }
+
             button {
                 attributes["data-ref"] = "nextRoundButton"
                 +"Next Round"
