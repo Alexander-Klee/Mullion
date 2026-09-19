@@ -70,12 +70,13 @@ sequenceDiagram
 - [x] Disable guessing on hints oneself submitted
 - [x] let players advance from the scoring display
 - [x] Display all guesses on score screen after round
+- [x] clean up join game code (eg. accept lower case, trim whitespace)
+- [ ] Handle disconnects before ready properly
 - [ ] Delete older games (or when all have disconnected)
 - [ ] Dont give the same category twice
 - [ ] Disable 1 player games
 - [ ] Factor out categories to file
-- [ ] clean up join game code (eg. accept lower case, trim whitespace)
-- create direct join endpoint
+- [ ] create direct join endpoint
 - [ ] add a way to restart the game
 - [ ] nicer UI
 - [ ] tests?

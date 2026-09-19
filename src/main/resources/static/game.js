@@ -236,8 +236,8 @@ class Game {
         });
 
         this.ui.joinGameButton.addEventListener("click", async () => {
-            let gameId = ui.inputGameId.value.trim();
-            if (gameId) {
+            let gameId = ui.inputGameId.value.trim().toUpperCase();
+            if (gameId && gameId.match(/^[A-Z]{4}$/)) {
                 this.ui.setUIState("waiting");
                 this.gameSocket = new GameSocket(gameId, this.ui);
             } else {
