@@ -175,6 +175,11 @@ fun FlowContent.GamePage() {
             p {
                 attributes["data-ref"] = "targetDisplay"
             }
+
+            button {
+                attributes["data-ref"] = "nextRoundButton"
+                +"Next Round"
+            }
         }
 
         div(classes = "state-view") { // game over

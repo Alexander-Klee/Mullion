@@ -1,8 +1,5 @@
 
 class GameUIElements {
-    minScreenTimeMs = 2000;
-    currentStateStartTime = 0;
-    isTransitioning = false;
     stateQueue = [];
 
     constructor() {
@@ -36,6 +33,7 @@ class GameUIElements {
             "submitGuessButton",
             "scoreDisplay",
             "targetDisplay",
+            "nextRoundButton",
             "gameoverScoreDisplay"
         ]);
     }
@@ -61,41 +59,20 @@ class GameUIElements {
         });
     }
 
-    setUIstate(state) {
-        this.stateQueue.push(state);
-        this.updateUIstate()
-    }
-
-    updateUIstate() {
-        if (this.isTransitioning || this.stateQueue.length === 0) {
-            return;
-        }
-
+    setUIState(state) {
         const currentState = this.gameContainer.dataset.state;
 
-        if (this.stateQueue[0] === currentState) {
-            this.stateQueue.shift();
-            this.updateUIstate();
-            return;
+        // this might skip a state! (but it was probably a state the user didnt need)
+        if (currentState === "score" && this.stateQueue.length === 0) {
+            this.stateQueue.push(state)
+            return
         }
+        this.gameContainer.dataset.state = state;
+        this.stateQueue.pop()
+    }
 
-        const statesWithMinDisplayTime = ["hint", "guess", "score"];
-        const elapsed = Date.now() - this.currentStateStartTime;
-
-        // Delay transition ONLY if the CURRENT state requires minimum time and hasn't met it yet
-        if (statesWithMinDisplayTime.includes(currentState) && elapsed < this.minScreenTimeMs) {
-            this.isTransitioning = true;
-            setTimeout(() => {
-                this.isTransitioning = false;
-                this.updateUIstate();
-            }, this.minScreenTimeMs - elapsed);
-            return;
-        }
-
+    manualNextUIState() {
         this.gameContainer.dataset.state = this.stateQueue.shift();
-        this.currentStateStartTime = Date.now();
-
-        this.updateUIstate();
     }
 }
 
@@ -116,24 +93,22 @@ class GameSocket {
         this.on("AllowJoin", (data) => {
             this.playerId = data.playerId
 
-            this.ui.setUIstate("ready")
+            this.ui.setUIState("ready")
             this.ui.gameIdDisplay.textContent = this.gameId;
         });
         this.on("PlayerJoined", (data) => {
             this.ui.updatePlayerList(data.players.map(player => ({ name: player.second, id: player.first })));
         });
         this.on("ServerReady", (data) => {
-            this.ui.setUIstate("waiting")
+            this.ui.setUIState("waiting")
         });
         this.on("RequestHint", (data) => {
-            // console.log(`Give a hint for scale ${data.scaleId}, categoryLow: ${data.category.lowDescription}, categoryHigh: ${data.category.highDescription}, target ${data.target}`);
-
             this.currentScaleId = data.scaleId;
             this.ui.hintHighDescription.textContent = data.category.highDescription;
             this.ui.hintLowDescription.textContent = data.category.lowDescription;
             this.ui.hintTarget.value = data.target;
 
-            this.ui.setUIstate("hint")
+            this.ui.setUIState("hint")
         });
         this.on("StartGame", (data) => {
             // TODO?
@@ -147,7 +122,7 @@ class GameSocket {
             this.ui.guessInput.disabled = false;
             this.ui.submitGuessButton.disabled = false;
 
-            this.ui.setUIstate("guess")
+            this.ui.setUIState("guess")
         });
         this.on("RequestYourGuess", (data) => {
             // New Scale by this player
@@ -159,17 +134,18 @@ class GameSocket {
             this.ui.guessInput.disabled = true;
             this.ui.submitGuessButton.disabled = true;
 
-            this.ui.setUIstate("guess")
+            this.ui.setUIState("guess")
         });
         this.on("Score", (data) => {
             this.score = data.score;
             this.ui.scoreDisplay.textContent = data.score;
             this.ui.targetDisplay.textContent = data.target;
-            this.ui.setUIstate("score")
+
+            this.ui.setUIState("score")
         });
         this.on("EndGame", () => {
             this.ui.gameoverScoreDisplay.textContent = this.score;
-            this.ui.setUIstate("gameover")
+            this.ui.setUIState("gameover")
         });
         this.on("Error", (data) => {
             console.error("Server error:", data.message);
@@ -238,11 +214,8 @@ class Game {
 
             try {
                 const response = await fetch("/createGame", { method: "POST" });
-                this.ui.setUIstate("waiting")
+                this.ui.setUIState("waiting")
                 gameId = await response.text();
-
-                // TODO: Display the gameId to the user in the UI
-                console.log("Game created:", gameId);
             } catch (err) {
                 console.error("Error creating game:", err);
             }
@@ -253,23 +226,23 @@ class Game {
         this.ui.joinGameButton.addEventListener("click", async () => {
             let gameId = ui.inputGameId.value.trim();
             if (gameId) {
-                this.ui.setUIstate("waiting")
-                this.gameSocket = new GameSocket(gameId, this.ui)
+                this.ui.setUIState("waiting");
+                this.gameSocket = new GameSocket(gameId, this.ui);
             } else {
                 console.error("Game ID is required to join a game.");
             }
         });
 
         this.ui.readyGameButton.addEventListener("click", async () => {
-            this.ui.setUIstate("waiting")
-            this.gameSocket.clientReady()
+            this.ui.setUIState("waiting");
+            this.gameSocket.clientReady();
         });
 
         this.ui.submitHintButton.addEventListener("click", async () => {
             const hint = this.gameSocket.ui.hintInput.value.trim();
 
             if (hint) {
-                this.ui.setUIstate("waiting")
+                this.ui.setUIState("waiting");
                 this.gameSocket.submitHint(hint);
                 this.gameSocket.ui.hintInput.value = "";
             }
@@ -279,10 +252,14 @@ class Game {
             const guess = this.gameSocket.ui.guessInput.value.trim();
 
             if (guess) {
-                this.ui.setUIstate("waiting")
+                this.ui.setUIState("waiting");
                 this.gameSocket.submitGuess(this.gameSocket.currentScaleId, guess);
                 this.gameSocket.ui.guessInput.value = 50;
             }
+        });
+
+        this.ui.nextRoundButton.addEventListener("click", async () => {
+            this.ui.manualNextUIState();
         });
     }
 }
